@@ -54,7 +54,7 @@ export function createMarkdownEditorEditor(
         },
       }),
       Image.configure({
-        allowBase64: false,
+        allowBase64: true,
         HTMLAttributes: {
           loading: 'lazy',
         },
