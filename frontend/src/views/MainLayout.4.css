@@ -7,13 +7,13 @@
 
 /* Hide inset shell visuals until style is loaded so default blue
    colors never flash before the account's custom style is applied. */
-.layout.initial-loading .inset-shell {
+.layout.cinema-mode.initial-loading .inset-shell {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 
-.layout.initial-loading .content-inset::after {
+.layout.cinema-mode.initial-loading .content-inset::after {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
@@ -26,7 +26,7 @@
 }
 
 /* Knob well has its own inset ring (not .inset-shell) */
-.layout.initial-loading .knob-area :deep(.knob-well) {
+.layout.cinema-mode.initial-loading .knob-area :deep(.knob-well) {
   border-color: transparent;
   box-shadow: none;
 }
@@ -156,3 +156,27 @@
 
 /* Rising: glass items regain shadow — no explicit rules needed,
    removing the prep/sliding classes restores default raised styles. */
+
+/* Keep the actual wells above the growing gradient through the handoff. */
+.layout.initial-loading:not(.cinema-mode) {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.layout.initial-loading:not(.cinema-mode) .inset-shell:not(.merged-shell) > *,
+.layout.initial-loading:not(.cinema-mode) .content-inset > *,
+.layout.initial-loading:not(.cinema-mode) .knob-area :deep(.knob-well-inner) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .layout.initial-loading:not(.cinema-mode) .inset-shell,
+  .layout.initial-loading:not(.cinema-mode) .content-inset::after,
+  .layout.initial-loading:not(.cinema-mode) .knob-area :deep(.knob-well) {
+    animation: recess 300ms 430ms backwards;
+  }
+}
+
+@keyframes recess {
+  from { box-shadow: none; border-color: transparent; background: transparent; }
+}

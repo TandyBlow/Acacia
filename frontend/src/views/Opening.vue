@@ -7,6 +7,7 @@ const body = document.body
 const auth = useAuthStore()
 const style = useStyleStore()
 const fill = ref<HTMLElement>()
+const opening = ref<HTMLElement>()
 const ready = ref(false)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const slots = ref<Array<{ id: string, x: number, y: number, w: number, h: number, r: number }>>([])
@@ -48,18 +49,25 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
 })
 
-// The gradient stays at viewport size. Reveal completed work after the plates leave.
+// Scale the entire gradient from its bottom edge. Ease each new target independently.
 let height = 0
-let previous = 0
+let from = 0
+let target = 0
+let segmentStart = 0
 let resolveFill: (() => void) | undefined
 function update(now: number) {
   if (now - started >= 1080 && fill.value) {
     const goal = ready.value ? 100 : !auth.initialized ? 20 : !style.loaded ? 45 : 80
-    const step = Math.min(40, now - (previous || now)) / 4.5
-    height = Math.max(height, Math.min(goal, height + step))
-    fill.value.style.clipPath = 'inset(' + (100 - height) + '% 0 0)'
-    previous = now
-    if (height === 100) {
+    if (goal > target) {
+      from = height
+      target = goal
+      segmentStart = now
+    }
+    const t = Math.min(1, (now - segmentStart) / (220 + 3 * (target - from)))
+    height = from + (target - from) * t * t * (3 - 2 * t)
+    fill.value.style.transform = 'scaleY(' + height / 100 + ')'
+    opening.value?.style.setProperty('--filled', height + '%')
+    if (target === 100 && t === 1) {
       resolveFill?.()
       return
     }
@@ -80,49 +88,53 @@ defineExpose({ finish })
 </script>
 
 <template>
-  <div class="opening" aria-hidden="true">
+  <div class="paper" aria-hidden="true">
     <div ref="fill" class="fill" :style="{ backgroundImage: (ready || style.loaded) ? body.style.backgroundImage : undefined }" />
+  </div>
+  <div ref="opening" class="opening" aria-hidden="true">
     <div v-for="s in slots" :key="s.id" class="well"
       :class="{ vertical: s.id.includes('breadcrumbs'), right: s.id === '.content-inset', knob: s.id === '.knob-well' }"
       :style="{ left:s.x+'px', top:s.y+'px', width:s.w+'px', height:s.h+'px', borderRadius:s.r+'px' }">
-      <svg width="100%" height="100%">
-        <rect x="1" y="1" :width="s.w-2" :height="s.h-2" :rx="s.r-1" pathLength="1" />
-      </svg>
       <div class="plate" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.opening, .fill { position: fixed; inset: 0; background: white }
-.opening { z-index: 10000 }
+.paper, .opening, .fill { position: fixed; inset: 0 }
+.paper { background: white; z-index: 0 }
+.opening { z-index: 10000; animation: scan 430ms ease-in-out both }
+.opening::before {
+  content: ''; position: absolute; inset: 0 0 var(--filled, 0%) 0;
+  -webkit-backdrop-filter: grayscale(1); backdrop-filter: grayscale(1);
+}
 .fill {
   background: linear-gradient(#fff, #eefaff 20%, #bfefff 55%, #6cf);
-  clip-path: inset(100% 0 0);
+  transform-origin: bottom;
+  transform: scaleY(0);
 }
-.well { position: absolute; overflow: hidden; animation: press 300ms 430ms both }
-rect {
-  stroke: #aab7c3; fill: none; stroke-width: 1.4; stroke-linecap: round;
-  stroke-dasharray: 1; animation: trace 430ms ease-in-out both, soften 300ms 430ms both;
-}
+.well { position: absolute; overflow: hidden }
 .plate {
-  position: absolute; inset: 0; background: white; border-radius: inherit;
+  position: absolute;
+  border: 1px solid rgba(109, 138, 255, .34);
+  border-radius: inherit;
   animation: sink 300ms 430ms both, leave 270ms 810ms ease-in-out both;
 }
-.vertical { --exit: translateY(-101%) }
-.right { --exit: translateX(101%) }
-.knob { --exit: translateY(101%) }
-@keyframes trace { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
-@keyframes soften { to { opacity: .25 } }
-@keyframes press { to { box-shadow: inset 5px 6px 13px #35496438, inset -3px -3px 9px #fff9 } }
-@keyframes sink {
-  from { inset: 2px }
-  to { inset: 6px; background: linear-gradient(145deg,#eef1f5,#fff 65%);
-    box-shadow: inset 2px 3px 6px #50668024, 1px 2px 4px #50668030 }
+.vertical { --exit: translateY(-120%) }
+.right { --exit: translateX(120%) }
+.knob { --exit: translateY(120%) }
+@keyframes scan {
+  from { clip-path: inset(100% 0 0) }
+  to { clip-path: inset(0) }
 }
-@keyframes leave { to { transform: var(--exit, translateX(-101%)) } }
+@keyframes sink {
+  from { inset: 0; border-color: #aab7c3 }
+  to { inset: 6px }
+}
+@keyframes leave {
+  to { transform: var(--exit, translateX(-120%)); visibility: hidden }
+}
 @media (prefers-reduced-motion: reduce) {
-  .well, rect, .plate { animation: none }
-  .plate { display: none }
+  .opening { display: none }
 }
 </style>
