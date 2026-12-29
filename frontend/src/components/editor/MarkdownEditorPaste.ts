@@ -9,18 +9,21 @@ import type { MarkdownEditorContext } from './MarkdownEditorContext'
 
 const PROSEMIRROR_SLICE_MIME = 'application/x-prosemirror-slice'
 
-function normalizeClipboardMath(source: string): string {
+function normalizeClipboardMarkdown(source: string): string {
   const code = maskCodeRegions(source)
+  // ChatGPT can flatten SVG styles and node labels onto the same line.
+  // Require the matching diagram ID and terminal font rule; keep the labels.
   const converted = code.protected
-    .replace(/^( {0,3})\\\[([^$\x00]*?)\\\][ \t]*$/gm, (raw, indent, body) =>
+    .replace(/^\\?#(chatgpt-mermaid-[\w\\-]+)\{font-family:[^\n\x00]*?#\1 :root\{--mermaid-font-family:[^{}\n\x00]+;\}/gm, '')
+    .replace(/^( {0,3})(\\{1,2})\[([^$\x00]*?)\2\][ \t]*$/gm, (raw, indent, _slashes, body) =>
       body.trim() ? `${indent}$$\n${body.trim()}\n$$` : raw)
-    .replace(/(?<!\\)\\\(([^$\n\x00]+?)\\\)/g, (raw, body) =>
+    .replace(/(?<!\\)(\\{1,2})\(([^$\n\x00]+?)\1\)/g, (raw, _slashes, body) =>
       body.trim() ? '$' + body.trim() + '$' : raw)
   return code.restore(converted)
 }
 
 function parseClipboard(editor: Editor, source: string) {
-  const normalized = normalizeClipboardMath(source)
+  const normalized = normalizeClipboardMarkdown(source)
   const parsed = parseMarkdownWithIntegrity(editor, normalized)
   if (parsed.doc && parsed.integrity.ok) return parsed.doc
 
@@ -36,7 +39,7 @@ function parseClipboard(editor: Editor, source: string) {
     if (units.length < 2) return fallback()
     const content = units.flatMap(({ raw }) => {
       const text = raw.replace(/\n+$/, '')
-      const part = parseMarkdownWithIntegrity(editor, normalizeClipboardMath(text))
+      const part = parseMarkdownWithIntegrity(editor, normalizeClipboardMarkdown(text))
       if (part.integrity.ok && part.doc?.content?.length) return part.doc.content
       return buildPlainTextDoc(text).content ?? []
     })
