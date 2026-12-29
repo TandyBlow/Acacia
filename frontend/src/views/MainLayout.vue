@@ -2,7 +2,8 @@
   <div v-if="isTooSmall" class="insufficient-space">
     <p>{{ $t('app.insufficientSpace') }}</p>
   </div>
-  <main v-else class="layout" :style="{ '--layout-scale': layoutScale }" :class="[layoutClasses, {
+  <!-- Keep region refs, inline visibility and the editor alive across the height limit. -->
+  <main v-show="!isTooSmall" class="layout" :style="{ '--layout-scale': layoutScale }" :class="[layoutClasses, {
     'scaled-layout': layoutScale > 1,
     'cinema-mode': isCinemaMode,
     'compact-toggle-sinking': compactAnimPhase === 'sinking',
