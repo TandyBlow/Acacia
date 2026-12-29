@@ -122,9 +122,8 @@ import './MainLayout.global.css'
 const isDev = import.meta.env.DEV
 const isCinemaMode = typeof window !== 'undefined' && window.location.search.includes('cinema')
 
-useAppInit()
-
 const state = createMainLayoutState()
+useAppInit(state)
 
 // Template refs below are bound via `ref="..."` in the template and consumed
 // through `state` by the composables; vue-tsc does not count the template

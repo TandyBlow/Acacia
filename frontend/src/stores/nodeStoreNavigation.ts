@@ -27,7 +27,7 @@ export interface NodeStoreNavigation {
   clearOfficialContent(): void;
   prepareRootNavigation(): Promise<boolean>;
   onKnobClick(): Promise<void>;
-  initialize(): Promise<void>;
+  initialize(resumeId?: string): Promise<void>;
 }
 
 export function createNodeStoreNavigation(
@@ -49,9 +49,14 @@ export function createNodeStoreNavigation(
     });
   }
 
-  async function initialize(): Promise<void> {
+  async function initialize(resumeId?: string): Promise<void> {
     await deps.fetchOfficialNodes();
-    await deps.loadNode(null);
+    // Validate the saved location before the entrance animation. The normal
+    // navigation below reuses the cached context, or opens home on failure.
+    if (resumeId) await deps.loadNode(resumeId, { skipTransition: true });
+    const target = resumeId && state.pendingNodeContext.value?.nodeInfo?.id === resumeId
+      ? resumeId : null;
+    await deps.loadNode(target);
     setupVisibilityRefresh();
   }
 
