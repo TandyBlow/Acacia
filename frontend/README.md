@@ -41,19 +41,6 @@ VITE_SUPABASE_ANON_KEY=YOUR_ANON_KEY
 
 Then run the SQL in `../supabase/schema.sql` in the Supabase SQL editor.
 
-## Deploy (Vercel)
+## Deploy to VPS
 
-Deploy this app from the `frontend` directory.
-
-Recommended settings:
-
-- Framework Preset: `Vite`
-- Install Command: `npm install`
-- Build Command: `npm run build`
-- Output Directory: `dist`
-
-Required env vars in Vercel:
-
-- `VITE_DATA_MODE=supabase`
-- `VITE_SUPABASE_URL=...`
-- `VITE_SUPABASE_ANON_KEY=...`
+The [VPS workflow](../.github/workflows/deploy.yml) builds the frontend on pushes to `main` or manual dispatch. Production uses `VITE_DATA_MODE=backend` and `VITE_BACKEND_URL=/api`.
