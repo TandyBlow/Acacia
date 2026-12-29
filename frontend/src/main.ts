@@ -28,19 +28,22 @@ function measureSafeAreaBottom(): number {
   return val;
 }
 
-const safeBottom = measureSafeAreaBottom();
+// A narrow desktop window can have a large screen gap without a system bar.
+const touchViewport = window.matchMedia('(pointer: coarse) and (max-width: 600px)');
 
-if (safeBottom > 0) {
-  document.documentElement.style.setProperty('--safe-bottom', `${safeBottom}px`);
-} else if (window.innerWidth <= 600) {
-  // env() returned 0 on a mobile-width viewport — likely a browser
-  // that doesn't report safe-area-inset (Firefox, Xiaomi, WebView).
-  // Estimate persistent bars from the gap between screen height and
-  // viewport height, with a 16px floor.
-  const screenGap = (window.screen?.height || 0) - window.innerHeight;
-  const fallback = Math.max(16, Math.min(48, Math.round(screenGap)));
-  document.documentElement.style.setProperty('--safe-bottom', `${fallback}px`);
+function updateSafeBottom(): void {
+  let bottom = measureSafeAreaBottom();
+  if (!bottom && touchViewport.matches) {
+    // Preserve the existing allowance on touch browsers with no reported inset.
+    const gap = (window.screen?.height || 0) - window.innerHeight;
+    bottom = Math.max(16, Math.min(48, Math.round(gap)));
+  }
+  document.documentElement.style.setProperty('--safe-bottom', `${bottom}px`);
 }
+
+updateSafeBottom();
+touchViewport.addEventListener('change', updateSafeBottom);
+window.addEventListener('orientationchange', updateSafeBottom);
 
 // ── Keyboard-stable layout ──────────────────────────────────────────
 // Strategy: detect keyboard appearance by the signature of a sudden
