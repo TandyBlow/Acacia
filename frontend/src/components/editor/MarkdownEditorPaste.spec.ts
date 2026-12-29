@@ -6,7 +6,7 @@ import { createMarkdownEditorEditor } from './MarkdownEditorEditor'
 import { createMarkdownEditorHandlers } from './MarkdownEditorPaste'
 import type { MarkdownEditorContext } from './MarkdownEditorContext'
 
-function paste(plain: string, checkReload = false) {
+function paste(plain: string, checkReload = false, rich = '') {
   const ctx = {
     chatMode: { value: 'idle' }, isApplyingExternalContent: { value: false },
     isMigratingMath: { value: false }, hasUserEdited: { value: false }, draft: { value: '' },
@@ -22,7 +22,8 @@ function paste(plain: string, checkReload = false) {
     const editor = ctx.editor.value!
     const event = new Event('paste', { cancelable: true, bubbles: true })
     Object.defineProperty(event, 'clipboardData', { value: {
-      types: ['text/plain'], getData: (key: string) => key === 'text/plain' ? plain : '',
+      types: rich ? ['text/plain', 'text/html'] : ['text/plain'],
+      getData: (key: string) => key === 'text/plain' ? plain : key === 'text/html' ? rich : '',
     } })
     editor.view.dom.dispatchEvent(event)
     if (checkReload) {
@@ -107,4 +108,25 @@ it('keeps fenced Mermaid styles and unrelated CSS literal', () => {
   const html = paste('\x60\x60\x60css\n' + style + '\n\x60\x60\x60\n\n#example{color:red;}')
   expect(html).toContain('chatgpt-mermaid')
   expect(html).toContain('#example{color:red;}')
+})
+
+it('pastes standalone flowcharts as editable Mermaid code', () => {
+  const html = paste('flowchart TD\n  A[抽到魔法书] --> B[获得剑士]\n  B --> C[召唤剑士]')
+  expect(html).toContain('language-mermaid')
+  expect(html).toContain('B --&gt; C')
+  expect(paste('直接抽到剑士召唤剑士')).not.toContain('language-mermaid')
+})
+
+it('drops surplus blank paragraphs while preserving code spacing', () => {
+  const html = paste('\n\n正文\n\n  \n\n下一段\n\n\n\x60\x60\x60mermaid\nflowchart LR\n\nA-->B\n\x60\x60\x60\n\n尾段\n\n')
+  expect(html).toContain('<p>正文</p><p>下一段</p>')
+  expect(html).toContain('flowchart LR\n\nA')
+  expect(html).not.toContain('<p></p>')
+  expect(html).toContain('<p>尾段</p>')
+})
+
+it('recovers explicit HTML diagram source without discarding adjacent prose', () => {
+  const rich = '<pre><code class="language-mermaid">flowchart LR\nA--&gt;B</code></pre>'
+  expect(paste(style + 'AB', false, rich)).toContain('language-mermaid')
+  expect(paste('正文', false, rich)).toContain('正文')
 })

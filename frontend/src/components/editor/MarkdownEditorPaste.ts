@@ -9,6 +9,39 @@ import type { MarkdownEditorContext } from './MarkdownEditorContext'
 
 const PROSEMIRROR_SLICE_MIME = 'application/x-prosemirror-slice'
 
+// Recover a standalone diagram only when the HTML clipboard explicitly
+// supplies source. Flattened SVG labels alone do not identify graph edges.
+function diagramFromHtml(html: string, plain: string): string | null {
+  if (!html.includes('mermaid') || plain.includes('\x60\x60\x60')) return null
+  const fragment = DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ['pre', 'code'], ALLOWED_ATTR: ['class', 'data-language'],
+    RETURN_DOM_FRAGMENT: true,
+  })
+  const nodes = fragment.querySelectorAll('pre')
+  const pre = nodes[0]
+  if (nodes.length !== 1 || !pre ||
+      !(pre.matches('[data-language="mermaid"],.mermaid,.language-mermaid') ||
+        pre.querySelector('code.language-mermaid'))) return null
+  const source = pre.textContent?.trim()
+  if (!source || fragment.textContent?.trim() !== source || source.includes('\x60\x60\x60')) return null
+  if (plain.trim() && plain.trim() !== source && !/^\\?#chatgpt-mermaid-[^\n]+$/.test(plain.trim())) return null
+  return '\x60\x60\x60mermaid\n' + source + '\n\x60\x60\x60'
+}
+
+function preparePaste(text: string): string {
+  const code = maskCodeRegions(text)
+  // One separator preserves Markdown paragraph boundaries without empty paragraphs.
+  const compact = code.restore(code.protected
+    .replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/g, '')
+    .replace(/\n(?:[ \t]*\n)+/g, '\n\n'))
+  if (/^(?:flowchart|graph)\s+(?:TD|TB|BT|LR|RL)\b/i.test(compact) &&
+      /-->|==>|-\.->/.test(compact) && !compact.includes('\x60\x60\x60') &&
+      !/\n(?:#{1,6} |\n[^ \t])/.test(compact)) {
+    return '\x60\x60\x60mermaid\n' + compact + '\n\x60\x60\x60'
+  }
+  return compact
+}
+
 function normalizeClipboardMarkdown(source: string): string {
   const code = maskCodeRegions(source)
   // ChatGPT can flatten SVG styles and node labels onto the same line.
@@ -85,7 +118,11 @@ export function createMarkdownEditorHandlers(
         ? event.clipboardData.getData('text/plain')
         : ''
 
-      const source = sanitizeMarkdownSource(normalizePastedText(markdownText || plainText))
+      if (_view.state.selection.$from.parent.type.spec.code) return false
+      const diagram = !markdownText && clipboardTypes.includes('text/html')
+        ? diagramFromHtml(event.clipboardData.getData('text/html'), plainText)
+        : null
+      const source = preparePaste(sanitizeMarkdownSource(normalizePastedText(markdownText || diagram || plainText)))
       if (!source) {
         return false
       }

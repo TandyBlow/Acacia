@@ -1,3 +1,4 @@
+import { mermaidPreview } from './mermaidPreview';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { COPY_RESET_DELAY_MS } from '../../../constants/app';
@@ -47,6 +48,8 @@ export const CodeBlockWithUi = CodeBlockLowlight.extend({
       copyButton.textContent = COPY_DEFAULT_TEXT;
 
       shell.append(preElement, copyButton);
+      const diagram = mermaidPreview(shell);
+      diagram.update(node.attrs.language, node.textContent);
 
       let currentText = node.textContent;
       let resetTimer: number | null = null;
@@ -86,17 +89,20 @@ export const CodeBlockWithUi = CodeBlockLowlight.extend({
       return {
         dom: shell,
         contentDOM: codeElement,
+        ignoreMutation: mutation => mutation.type !== "selection" && !codeElement.contains(mutation.target),
         update: (updatedNode) => {
           if (updatedNode.type !== node.type) {
             return false;
           }
 
           currentText = updatedNode.textContent;
+          diagram.update(updatedNode.attrs.language, currentText);
           setLanguageClass(codeElement, languageClassPrefix, updatedNode.attrs.language ?? null);
           syncLineNumbers(preElement, currentText);
           return true;
         },
         destroy: () => {
+          diagram.destroy();
           if (resetTimer !== null) {
             window.clearTimeout(resetTimer);
           }
