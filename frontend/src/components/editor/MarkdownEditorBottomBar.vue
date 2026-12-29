@@ -1,8 +1,7 @@
 <template>
   <!-- Bottom action bar: context-sensitive -->
   <div class="bottom-actions">
-    <!-- idle / text_input / file_upload: chat action buttons -->
-    <template v-if="chatMode === 'idle' || chatMode === 'text_input' || chatMode === 'file_upload' || chatMode === 'file_uploaded'">
+    <template v-if="chatMode === 'idle'">
       <div class="action-glass-host">
         <GlassWrapper
           interactive
@@ -26,6 +25,21 @@
         </GlassWrapper>
       </div>
     </template>
+
+    <div v-else-if="chatMode === 'text_input'" class="action-glass-host">
+      <GlassWrapper interactive @click="emit('toggleChat')">
+        <div class="action-inner">
+          <span class="action-label">{{ $t('editor.exitChat') }}</span>
+        </div>
+      </GlassWrapper>
+    </div>
+    <div v-else-if="chatMode === 'file_upload'" class="action-glass-host">
+      <GlassWrapper interactive @click="emit('startChatFile')">
+        <div class="action-inner">
+          <span class="action-label">{{ $t('editor.cancel') }}</span>
+        </div>
+      </GlassWrapper>
+    </div>
 
     <!-- conversing: chat controls -->
     <template v-else-if="chatMode === 'conversing'">

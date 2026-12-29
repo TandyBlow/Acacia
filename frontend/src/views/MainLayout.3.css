@@ -1,6 +1,7 @@
 /* Small layout: compact (w <= 600px).
    Also driven by JS layoutType for the same reason. */
 .layout.compact {
+  --knob-row: clamp(56px, calc(var(--app-height, 100dvh) * 0.12), 90px);
   position: absolute;
   inset: 0;
   padding: 8px;
@@ -35,7 +36,7 @@
 
 /* Compact content mode: breadcrumbs + content + knob */
 .layout.compact-content {
-  grid-template-rows: 54px minmax(0, 1fr) 90px;
+  grid-template-rows: 54px minmax(0, 1fr) var(--knob-row);
 }
 
 .layout.compact-content .breadcrumbs-area {
@@ -62,7 +63,7 @@
 
 /* Compact nav mode: breadcrumbs + navigation + knob */
 .layout.compact-nav {
-  grid-template-rows: 54px minmax(0, 1fr) 90px;
+  grid-template-rows: 54px minmax(0, 1fr) var(--knob-row);
 }
 
 .layout.compact-nav .breadcrumbs-area {
@@ -121,4 +122,26 @@
    content-inset::after must be stripped to avoid doubled inner shadows. */
 .layout.compact-mixed .content-inset::after {
   box-shadow: none;
+}
+
+.layout.compact .knob-area :deep(.knob-well) {
+  width: calc(var(--knob-row) - 10px);
+  height: calc(var(--knob-row) - 10px);
+  max-width: 76px;
+  max-height: 76px;
+}
+
+.layout .navigation-area :deep(#nav-editor-actions .action-label) {
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.layout.compact .navigation-area :deep(#nav-editor-actions .bottom-actions) {
+  flex-basis: 44px;
+}
+
+.layout[class*="compact-toggle-"] :deep(#nav-editor-actions),
+.layout[class*="compact-nav-slide-"] :deep(#nav-editor-actions) {
+  pointer-events: none;
 }

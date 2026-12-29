@@ -141,7 +141,7 @@ export function createMarkdownEditorContext() {
   // (ref() would turn the nominal Editor class into a structural object type).
   const editor = shallowRef<Editor | null | undefined>(null)
 
-  const showBottomBar = computed(() => true)
+  const showBottomBar = computed(() => chatMode.value !== 'file_uploaded')
   const canSend = computed(() => userInput.value.trim().length > 0)
   const progressPercent = computed(() => {
     if (totalKp.value <= 1) return 100

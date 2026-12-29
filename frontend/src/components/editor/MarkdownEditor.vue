@@ -114,22 +114,25 @@
       </span>
     </div>
 
-    <!-- Bottom action bar: context-sensitive -->
-    <MarkdownEditorBottomBar
-      v-if="showBottomBar"
-      :chat-mode="chatMode"
-      :is-busy="isBusy"
-      :is-chat-sunk="isChatSunk"
-      :is-file-sunk="isFileSunk"
-      @toggle-chat="toggleChat()"
-      @start-chat-file="startChatFile()"
-      @regenerate="onRegenerate"
-      @mark-concept="onMarkConcept"
-    />
+    <!-- Navigation mounts before the editor. Keep session controls next to the document. -->
+    <Teleport defer to="#nav-editor-actions" :disabled="chatMode !== 'idle'">
+      <MarkdownEditorBottomBar
+        v-if="showBottomBar"
+        :chat-mode="chatMode"
+        :is-busy="isBusy"
+        :is-chat-sunk="isChatSunk"
+        :is-file-sunk="isFileSunk"
+        @toggle-chat="runAction(toggleChat)"
+        @start-chat-file="runAction(startChatFile)"
+        @regenerate="onRegenerate"
+        @mark-concept="onMarkConcept"
+      />
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useKnobDispatch } from '../../composables/useKnobDispatch'
 import { EditorContent } from '@tiptap/vue-3'
 import FileUploadArea from '../ai/FileUploadArea.vue'
 import GlassWrapper from '../ui/GlassWrapper.vue'
@@ -188,6 +191,14 @@ const {
 const { onFileUploaded, onFileRemoved, fillContentFromFile, startLineByLineChat, cancelFileUpload } = file
 const { onConceptClick, onRegenerate, onMarkConcept } = concept
 const { toggleChat, startChatFile } = toggle
+const { compactMode, isCompactLayout } = useKnobDispatch()
+
+function runAction(action: () => Promise<void>) {
+  if (chatMode.value === 'idle' && isCompactLayout.value) {
+    compactMode.value = 'content'
+  }
+  void action()
+}
 const { onSkipTurn, onEndConversation, sendAnswer, onConvKeydown } = chat
 const { resolveConflictKeepMine, resolveConflictTakeServer } = save
 </script>
