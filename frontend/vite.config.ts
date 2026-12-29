@@ -54,6 +54,8 @@ export default defineConfig({
           // Injecting an over-limit asset is a hard error, so main.js must
           // be excluded from the manifest, not just left over the limit.
           '**/assets/main-*.js',
+          // Load the diagram renderer on demand, outside the 512 KiB precache.
+          '**/assets/mermaid.min-*.js',
           '**/backgrounds/**',
           '**/platform-billboard.png',
           '**/demo_styles*.json',
