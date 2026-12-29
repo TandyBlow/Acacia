@@ -76,6 +76,9 @@ export function useMainLayoutCompactToggle(ctx: MainLayoutContentCtx): void {
 
       // Swap visibility — hide content, show nav in prep position
       contentEl.style.display = 'none'
+      // Returning home changes the node during slide-out. Retire the old
+      // editor and its teleported actions before revealing the root list.
+      applyDisplayedState(ctx)
       navEl.style.display = ''
       state.compactAnimPhase.value = 'nav-slide-in-prep'
 
