@@ -8,6 +8,7 @@
     'official-sunken': otPhase === 'sinking' || otPhase === 'sliding' || otPhase === 'anchor-sliding',
     'official-sliding': otPhase === 'sliding',
   }">
+    <div id="nav-editor-actions" style="display: contents"></div>
     <template v-if="isAuthenticated">
       <TransitionGroup
         v-show="!hideNodeList && !hideNonAnchorItems"
