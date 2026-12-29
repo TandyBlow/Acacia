@@ -1,3 +1,4 @@
+import { insertImages } from './MarkdownEditorImages'
 import { Lexer } from 'marked'
 import DOMPurify from 'dompurify'
 import { mathMigrationRegex, migrateMathStrings } from '@tiptap/extension-mathematics'
@@ -98,9 +99,25 @@ export function createMarkdownEditorHandlers(
         USE_PROFILES: { html: true },
       }),
     transformPastedText: (text: string) => normalizePastedText(text),
+    handleDrop: (view: EditorView, event: DragEvent) => {
+      const files = Array.from(event.dataTransfer?.files ?? [])
+      if (!files.some(file => file.type.startsWith('image/')) || view.dragging) return false
+      event.preventDefault()
+      const target = view.posAtCoords({ left: event.clientX, top: event.clientY })
+      void insertImages(ctx, files, target?.pos)
+      return true
+    },
     handlePaste: (_view: EditorView, event: ClipboardEvent) => {
       if (!ctx.editor.value || !event.clipboardData) {
         return false
+      }
+
+      const files = Array.from(event.clipboardData.files ?? [])
+      if (files.some(file => file.type.startsWith('image/')) &&
+          !event.clipboardData.getData('text/plain').trim()) {
+        event.preventDefault()
+        void insertImages(ctx, files)
+        return true
       }
 
       const clipboardTypes = Array.from(event.clipboardData.types)
@@ -206,7 +223,7 @@ export function createMarkdownEditorHandlers(
       return
     }
 
-    if (!ctx.hasUserEdited.value && instance.state.doc.textContent.length > 0) {
+    if (!ctx.hasUserEdited.value && !instance.isEmpty) {
       ctx.hasUserEdited.value = true
     }
 
