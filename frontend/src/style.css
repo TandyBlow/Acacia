@@ -102,10 +102,8 @@
 }
 
 html {
-  height: 100lvh;
-  /* --app-height is set by JS when keyboard is active to lock height.
-     Falls back to 100lvh (stable large viewport height) when not set. */
-  height: var(--app-height, 100lvh);
+  height: var(--app-height, var(--visible-height, 100vh));
+  height: var(--app-height, min(100dvh, var(--visible-height, 100dvh)));
   margin: 0;
   overflow: hidden;
   /* Restrict browser touch handling to vertical-only.
@@ -126,12 +124,9 @@ body,
   position: relative;
 }
 
-/* Push content above the virtual navigation bar (iOS Home Indicator / Android gesture bar).
-   --safe-bottom is set by JS in main.ts:
-     - reads env(safe-area-inset-bottom) when the browser supports it
-     - falls back to 16px on mobile-width devices where env() returns 0 */
+/* The viewport already excludes browser chrome. Reserve the system inset once. */
 body {
-  padding-bottom: var(--safe-bottom, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   min-width: 320px;
   /* background is set via styleStore.applyTheme() to avoid flash of default blue gradient */
   transition: background 0.6s ease;
