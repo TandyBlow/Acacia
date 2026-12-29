@@ -103,7 +103,7 @@ defineExpose({ finish })
 <style scoped>
 .paper, .opening, .fill { position: fixed; inset: 0 }
 .paper { background: white; z-index: 0 }
-.opening { z-index: 10000; animation: scan 430ms ease-in-out both }
+.opening { z-index: 10000; animation: scan 430ms ease-in-out backwards }
 .opening::before {
   content: ''; position: absolute; inset: 0 0 var(--filled, 0%) 0;
   -webkit-backdrop-filter: grayscale(1); backdrop-filter: grayscale(1);
