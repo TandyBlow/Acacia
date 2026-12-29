@@ -8,12 +8,11 @@ import type { MainLayoutState } from './useMainLayoutState';
 
 const locationKey = 'acacia:reload:v1';
 
-function takeLocation() {
+function readLocation() {
   try {
     const data = sessionStorage.getItem(locationKey);
-    sessionStorage.removeItem(locationKey);
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    if (!data || navigation?.type !== 'reload') return;
+    if (!data || (navigation && navigation.type !== 'reload')) return;
     const value = JSON.parse(data);
     if (typeof value?.user !== 'string') return;
     if (value.node !== null && (typeof value.node !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(value.node))) return;
@@ -38,17 +37,14 @@ export function useAppInit(layout: MainLayoutState) {
   const { compactMode, isCompactLayout } = useKnobDispatch();
   const editorScroll = () => layout.contentAreaRef.value?.querySelector<HTMLElement>('.editor-root .activity-scroll');
   const cinema = window.location.search.includes('cinema');
-  let resume = cinema ? undefined : takeLocation();
+  let resume = cinema ? undefined : readLocation();
 
   function rememberLocation() {
     if (cinema) return;
     try {
-      sessionStorage.removeItem(locationKey);
+      // Do not overwrite a saved note during authentication or entry animation.
+      if (!authStore.initialized || layout.initialRender.value || resume) return;
       if (!authStore.user) return;
-      if (layout.initialRender.value) {
-        if (resume?.user === authStore.user.id) sessionStorage.setItem(locationKey, JSON.stringify(resume));
-        return;
-      }
       sessionStorage.setItem(locationKey, JSON.stringify({
         user: authStore.user.id,
         node: nodeStore.currentNodeId,
@@ -61,12 +57,27 @@ export function useAppInit(layout: MainLayoutState) {
     } catch { /* Storage may be disabled. */ }
   }
 
+  // Record committed navigation even when pagehide never fires.
+  watch([
+    () => nodeStore.currentNodeId, () => nodeStore.viewState,
+    () => nodeStore.officialNodeContent?.id, compactMode, isCompactLayout,
+    layout.initialRender, layout.contentAnimating,
+  ], rememberLocation, { flush: 'post' });
+
+  function saveWhenHidden() {
+    if (document.hidden) rememberLocation();
+  }
+
   onMounted(async () => {
+    document.addEventListener('visibilitychange', saveWhenHidden);
     window.addEventListener('pagehide', rememberLocation);
     await authStore.initialize();
     if (!authStore.isAuthenticated) styleStore.applyTheme();
   });
-  onBeforeUnmount(() => window.removeEventListener('pagehide', rememberLocation));
+  onBeforeUnmount(() => {
+    window.removeEventListener('pagehide', rememberLocation);
+    document.removeEventListener('visibilitychange', saveWhenHidden);
+  });
 
   watch(
     () => authStore.initialized ? authStore.user?.id ?? null : undefined,
@@ -74,6 +85,9 @@ export function useAppInit(layout: MainLayoutState) {
       if (user === undefined) return;
       if (!user) {
         resume = undefined;
+        if (previous && !cinema) {
+          try { sessionStorage.removeItem(locationKey); } catch { /* Storage disabled. */ }
+        }
         if (previous) styleStore.reset();
         return;
       }
@@ -93,7 +107,10 @@ export function useAppInit(layout: MainLayoutState) {
       if (!ready || !resume) return;
       const saved = resume;
       resume = undefined;
-      if (saved.user !== authStore.user?.id || saved.node !== nodeStore.currentNodeId) return;
+      if (saved.user !== authStore.user?.id || saved.node !== nodeStore.currentNodeId) {
+        rememberLocation();
+        return;
+      }
       const page = nodeStore.officialNodes.find(item => item.visible && item.id === saved.page);
       if (page) {
         page.action();
