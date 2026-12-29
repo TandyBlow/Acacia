@@ -24,6 +24,8 @@ class LoggingMiddleware:
         start_time = time.time()
         method = scope.get("method", "UNKNOWN")
         path = scope.get("path", "/")
+        if path.startswith("/shared/"):
+            path = "/shared/[redacted]"
         user_id = self._extract_user_id(scope)
         response_status = 0
 

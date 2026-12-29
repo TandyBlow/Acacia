@@ -24,6 +24,11 @@
           </div>
         </GlassWrapper>
       </div>
+      <div v-if="canShare" class="action-glass-host">
+        <GlassWrapper interactive @click="emit('share')">
+          <div class="action-inner"><span class="action-label">分享</span></div>
+        </GlassWrapper>
+      </div>
     </template>
 
     <div v-else-if="chatMode === 'text_input'" class="action-glass-host">
@@ -73,6 +78,7 @@ import GlassWrapper from '../ui/GlassWrapper.vue'
 import type { ChatMode } from '../../composables/useNodeChat'
 
 defineProps<{
+  canShare?: boolean
   chatMode: ChatMode
   isBusy: boolean
   isChatSunk: boolean
@@ -80,6 +86,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
+  share: []
   toggleChat: []
   startChatFile: []
   regenerate: []

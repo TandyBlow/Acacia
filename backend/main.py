@@ -23,6 +23,7 @@ from middleware.logging_middleware import LoggingMiddleware
 from middleware.rate_limit_middleware import RateLimitMiddleware
 
 from routers.auth_routes import router as auth_router
+from routers.share_routes import router as share_router
 from routers.node_routes import router as node_router
 from routers.node_mutation_routes import router as node_mutation_router
 from routers.node_history_routes import router as node_history_router
@@ -118,6 +119,7 @@ def health():
 
 app.include_router(auth_router)
 app.include_router(node_router)
+app.include_router(share_router)
 app.include_router(node_mutation_router)
 app.include_router(node_history_router)
 app.include_router(tree_router)

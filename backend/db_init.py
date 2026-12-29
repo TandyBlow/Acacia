@@ -34,6 +34,17 @@ def init_db():
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
+            CREATE TABLE IF NOT EXISTS node_shares (
+                node_id TEXT PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,
+                token TEXT UNIQUE NOT NULL,
+                name TEXT NOT NULL,
+                content TEXT NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS revoke_deleted_share AFTER UPDATE OF is_deleted ON nodes
+            WHEN NEW.is_deleted = 1 BEGIN
+                DELETE FROM node_shares WHERE node_id = NEW.id;
+            END;
+
             CREATE TABLE IF NOT EXISTS edges (
                 parent_id TEXT NOT NULL,
                 child_id TEXT NOT NULL,

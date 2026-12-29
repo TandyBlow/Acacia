@@ -64,16 +64,6 @@
 
             <!-- idle or conversing: editor + optional conversation controls -->
             <template v-else>
-              <label v-if="activeNode && chatMode === 'idle'" class="insert-picture" title="插入图片">
-                <input type="file" accept="image/png,image/jpeg,image/webp" multiple
-                  aria-label="插入图片" @change="chooseImages" />
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="16" rx="3"/>
-                  <circle cx="9" cy="9" r="1.6"/>
-                  <path d="m3 17 5-4 3 3 5-6 5 6"/>
-                </svg>
-              </label>
               <EditorContent
                 :editor="editor"
                 class="editor-input"
@@ -124,10 +114,17 @@
       </span>
     </div>
 
+    <ShareDialog v-if="sharing && activeNode" :key="activeNode.id"
+      :id="activeNode.id" :name="activeNode.name" :content="ctx.draft.value"
+      :blocked="!!saveConflict || ctx.draft.value !== ctx.lastSavedContent.value"
+      @close="sharing = false" />
+
     <!-- Navigation mounts before the editor. Keep session controls next to the document. -->
     <Teleport defer to="#nav-editor-actions" :disabled="chatMode !== 'idle'">
       <MarkdownEditorBottomBar
         v-if="showBottomBar"
+        :can-share="config.dataMode === 'backend' && !!activeNode"
+        @share="sharing = true"
         :chat-mode="chatMode"
         :is-busy="isBusy"
         :is-chat-sunk="isChatSunk"
@@ -142,7 +139,9 @@
 </template>
 
 <script setup lang="ts">
-import { insertImages } from './MarkdownEditorImages'
+import { ref, watch } from 'vue'
+import { config } from '../../config'
+import ShareDialog from './ShareDialog.vue'
 import { useKnobDispatch } from '../../composables/useKnobDispatch'
 import { EditorContent } from '@tiptap/vue-3'
 import FileUploadArea from '../ai/FileUploadArea.vue'
@@ -164,12 +163,8 @@ import 'highlight.js/styles/github.css'
 import 'katex/dist/katex.min.css'
 
 const ctx = createMarkdownEditorContext()
-function chooseImages(event: Event) {
-  const input = event.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
-  input.value = ''
-  void insertImages(ctx, files)
-}
+const sharing = ref(false)
+watch(() => ctx.activeNode.value?.id, () => { sharing.value = false })
 const doc = useMarkdownEditorChatDoc(ctx)
 const save = useMarkdownEditorSave(ctx)
 const chat = useMarkdownEditorChat(ctx, doc, save)
@@ -226,29 +221,6 @@ const { resolveConflictKeepMine, resolveConflictTakeServer } = save
 <style scoped src="./MarkdownEditor.4.css"></style>
 
 <style scoped>
-.insert-picture {
-  position: relative;
-  display: grid;
-  place-items: center;
-  margin-left: auto;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 10px;
-  opacity: .72;
-}
-.insert-picture:hover, .insert-picture:focus-within {
-  opacity: 1;
-  background: rgb(128 128 128 / 16%);
-}
-.insert-picture input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
 .editor-input :deep(.editor-prose img) {
   display: block;
   max-width: 100%;

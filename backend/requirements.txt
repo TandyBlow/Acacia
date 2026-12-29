@@ -12,3 +12,4 @@ pix2text
 texteller
 python-docx
 python-multipart
+markdown-it-py>=4.0,<5
