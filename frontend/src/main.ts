@@ -10,152 +10,63 @@ import { loadAdapters } from './adapters';
 import './style.css';
 import './styles/transition.css';
 
-// ── Safe area detection ──────────────────────────────────────────────
-// env(safe-area-inset-bottom) works on Safari/iOS and Chrome/Android
-// but returns 0 on Firefox, Xiaomi browsers, and many WebViews.
-// Measure it via JS so we can apply a fallback when the CSS env()
-// doesn't deliver a real value.
-
-function measureSafeAreaBottom(): number {
-  const el = document.createElement('div');
-  el.style.cssText =
-    'position:fixed;bottom:0;height:1px;' +
-    'padding-bottom:env(safe-area-inset-bottom,0px);' +
-    'pointer-events:none;z-index:-1;';
-  document.body.appendChild(el);
-  const val = parseFloat(getComputedStyle(el).paddingBottom) || 0;
-  document.body.removeChild(el);
-  return val;
-}
-
-// A narrow desktop window can have a large screen gap without a system bar.
-const touchViewport = window.matchMedia('(pointer: coarse) and (max-width: 600px)');
-
-function updateSafeBottom(): void {
-  let bottom = measureSafeAreaBottom();
-  if (!bottom && touchViewport.matches) {
-    // Preserve the existing allowance on touch browsers with no reported inset.
-    const gap = (window.screen?.height || 0) - window.innerHeight;
-    bottom = Math.max(16, Math.min(48, Math.round(gap)));
-  }
-  document.documentElement.style.setProperty('--safe-bottom', `${bottom}px`);
-}
-
-updateSafeBottom();
-touchViewport.addEventListener('change', updateSafeBottom);
-window.addEventListener('orientationchange', updateSafeBottom);
-
-// ── Keyboard-stable layout ──────────────────────────────────────────
-// Strategy: detect keyboard appearance by the signature of a sudden
-// height drop (>100px) without a significant width change (<50px).
-// This works regardless of whether focusin or resize fires first —
-// on phones focusin usually leads, on tablets resize often leads.
-
-let preKeyboardHeight = window.innerHeight;
-let keyboardActive = false;
-// Track last known dimensions to detect sudden drops
-let lastKnownFullHeight = window.innerHeight;
-let lastKnownFullWidth = window.innerWidth;
-
-function lockHeight(): void {
-  document.documentElement.style.setProperty('--app-height', `${preKeyboardHeight}px`);
-}
-
-function unlockHeight(): void {
-  document.documentElement.style.removeProperty('--app-height');
-}
-
-// Cinema demo mode: skip all keyboard height locking.
-// The min-height: 100vh fallback in MainLayout.vue is sufficient.
+// Browser bars can change the visible height even without a window resize.
+// Keep the pre-keyboard height only while editing, never for a toolbar resize.
+const viewport = window.visualViewport;
+const touch = window.matchMedia('(pointer: coarse)');
 const isCinemaMode = window.location.search.includes('cinema');
+const rootStyle = document.documentElement.style;
+let editingHeight = 0;
+let editingWidth = 0;
+let blurTimer: number | undefined;
 
-// Keyboard height locking is only needed on touch devices where a virtual
-// keyboard can resize the viewport. On desktop, the same resize signature
-// (height drop >100px, stable width) occurs during normal window resizing.
-const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+function visibleHeight(): number {
+  if (!viewport || viewport.scale !== 1) return window.innerHeight;
+  return Math.min(window.innerHeight, viewport.height);
+}
 
-// focusin serves as a confirmation signal — if the resize-based
-// detection missed the keyboard (unusual tablet behavior), this
-// catches it.  Does NOT re-capture preKeyboardHeight; resize handler
-// already set it before the height dropped.
-document.addEventListener('focusin', (e: Event) => {
-  if (isCinemaMode || !isTouchDevice) return;
-  const tag = (e.target as HTMLElement).tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') {
-    if (!keyboardActive) {
-      keyboardActive = true;
-      lockHeight();
-    }
+function editing(): boolean {
+  const el = document.activeElement;
+  return el instanceof HTMLElement &&
+    (el.matches('input, textarea') || el.isContentEditable);
+}
+
+function syncHeight(): void {
+  if (isCinemaMode) return;
+  if (editingHeight && (editingWidth !== window.innerWidth || !touch.matches)) {
+    editingHeight = 0;
   }
+  if (editingHeight) {
+    rootStyle.setProperty('--app-height', `${editingHeight}px`);
+    return;
+  }
+  rootStyle.removeProperty('--app-height');
+  rootStyle.setProperty('--visible-height', `${visibleHeight()}px`);
+}
+
+document.addEventListener('focusin', () => {
+  if (!touch.matches || isCinemaMode || !editing()) return;
+  window.clearTimeout(blurTimer);
+  if (!editingHeight) {
+    editingHeight = visibleHeight();
+    editingWidth = window.innerWidth;
+  }
+  syncHeight();
 });
 
-// Restore after keyboard closes.  Delay and re-check so that
-// tapping between two inputs doesn't briefly unlock the height.
 document.addEventListener('focusout', () => {
-  if (keyboardActive) {
-    setTimeout(() => {
-      const active = document.activeElement;
-      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-        return;
-      }
-      keyboardActive = false;
-      unlockHeight();
-    }, 300);
-  }
+  if (!editingHeight) return;
+  blurTimer = window.setTimeout(() => {
+    if (editing()) return;
+    editingHeight = 0;
+    syncHeight();
+  }, 300);
 });
 
-// Primary keyboard detection: height drops >100px with stable width
-// is the keyboard appearing.  Height recovering to near pre-keyboard
-// level is the keyboard closing.
-// Only active on touch devices; on desktop this pattern occurs during
-// normal window resizing (dragging the bottom edge).
-window.addEventListener('resize', () => {
-  if (isCinemaMode || !isTouchDevice) return;
-
-  const h = window.innerHeight;
-  const w = window.innerWidth;
-
-  if (keyboardActive) {
-    // Height recovered? Keyboard closed (covers both dismissing the
-    // keyboard and rotating the device while keyboard is open).
-    if (h >= preKeyboardHeight - 50) {
-      keyboardActive = false;
-      unlockHeight();
-      lastKnownFullHeight = h;
-      lastKnownFullWidth = w;
-    } else {
-      lockHeight();
-    }
-  } else {
-    const heightDrop = lastKnownFullHeight - h;
-    const widthChange = Math.abs(lastKnownFullWidth - w);
-
-    if (heightDrop > 100 && widthChange < 50) {
-      // Keyboard appeared — lock to the last full height
-      preKeyboardHeight = lastKnownFullHeight;
-      keyboardActive = true;
-      lockHeight();
-    } else {
-      // Update tracking, but skip gradual height decreases with stable
-      // width: those are keyboard animation intermediate frames.  Only
-      // update on rotation (large width change) or height increase.
-      const isGradualDrop = heightDrop > 0 && heightDrop <= 100 && widthChange < 50;
-      if (!isGradualDrop) {
-        lastKnownFullHeight = h;
-        lastKnownFullWidth = w;
-        preKeyboardHeight = h;
-      }
-    }
-  }
-});
-
-// visualViewport also fires when keyboard appears — same logic
-window.visualViewport?.addEventListener('resize', () => {
-  if (isCinemaMode || !isTouchDevice) return;
-  if (keyboardActive) {
-    lockHeight();
-  }
-});
+syncHeight();
+window.addEventListener('resize', syncHeight);
+window.addEventListener('pageshow', syncHeight);
+viewport?.addEventListener('resize', syncHeight);
 
 // VirtualKeyboard API (Chrome/Edge) — tell browser to overlay
 if ('virtualKeyboard' in navigator) {
