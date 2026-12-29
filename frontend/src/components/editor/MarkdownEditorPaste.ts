@@ -1,12 +1,52 @@
+import { Lexer } from 'marked'
 import DOMPurify from 'dompurify'
 import { mathMigrationRegex, migrateMathStrings } from '@tiptap/extension-mathematics'
 import type { Editor } from '@tiptap/core'
 import type { EditorView } from 'prosemirror-view'
 import { parseMarkdownWithIntegrity } from './MarkdownEditorMarkdown'
-import { buildPlainTextDoc, normalizePastedText, sanitizeMarkdownSource } from './MarkdownEditorMarkdownUtil'
+import { buildPlainTextDoc, maskCodeRegions, normalizePastedText, sanitizeMarkdownSource } from './MarkdownEditorMarkdownUtil'
 import type { MarkdownEditorContext } from './MarkdownEditorContext'
 
 const PROSEMIRROR_SLICE_MIME = 'application/x-prosemirror-slice'
+
+function normalizeClipboardMath(source: string): string {
+  const code = maskCodeRegions(source)
+  const converted = code.protected
+    .replace(/^( {0,3})\\\[([^$\x00]*?)\\\][ \t]*$/gm, (raw, indent, body) =>
+      body.trim() ? `${indent}$$\n${body.trim()}\n$$` : raw)
+    .replace(/(?<!\\)\\\(([^$\n\x00]+?)\\\)/g, (raw, body) =>
+      body.trim() ? '$' + body.trim() + '$' : raw)
+  return code.restore(converted)
+}
+
+function parseClipboard(editor: Editor, source: string) {
+  const normalized = normalizeClipboardMath(source)
+  const parsed = parseMarkdownWithIntegrity(editor, normalized)
+  if (parsed.doc && parsed.integrity.ok) return parsed.doc
+
+  // Recover independent blocks only when the lexer accounts for every
+  // character. Keep reference definitions and multiline math together.
+  const fallback = () => buildPlainTextDoc(source)
+  if (normalized.includes('$$') || source.includes('$$')) return fallback()
+  try {
+    const blocks = Lexer.lex(source, { gfm: true, breaks: true })
+    if (blocks.length > 500 || blocks.map(b => b.raw).join('') !== source ||
+        blocks.some(b => b.type === 'def') || Object.keys(blocks.links).length) return fallback()
+    const units = blocks.filter(b => b.type !== 'space')
+    if (units.length < 2) return fallback()
+    const content = units.flatMap(({ raw }) => {
+      const text = raw.replace(/\n+$/, '')
+      const part = parseMarkdownWithIntegrity(editor, normalizeClipboardMath(text))
+      if (part.integrity.ok && part.doc?.content?.length) return part.doc.content
+      return buildPlainTextDoc(text).content ?? []
+    })
+    const doc = { type: 'doc', content }
+    editor.schema.nodeFromJSON(doc).check()
+    return doc
+  } catch {
+    return fallback()
+  }
+}
 
 export function createMarkdownEditorHandlers(
   ctx: MarkdownEditorContext,
@@ -47,10 +87,7 @@ export function createMarkdownEditorHandlers(
         return false
       }
 
-      const { doc: parsedDoc, integrity } = parseMarkdownWithIntegrity(ctx.editor.value, source)
-      // A parse that dropped or duplicated units falls back to plain text:
-      // silent loss never enters the document through paste either.
-      const safeDoc = parsedDoc !== null && integrity.ok ? parsedDoc : buildPlainTextDoc(source)
+      const safeDoc = parseClipboard(ctx.editor.value, source)
       const insertContent = Array.isArray(safeDoc.content) ? safeDoc.content : []
 
       event.preventDefault()
