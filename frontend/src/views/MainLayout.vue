@@ -96,9 +96,12 @@
 
     <DevPanel v-if="isDev" />
   </main>
+  <Opening v-if="state.initialRender.value && !isCinemaMode && !isTooSmall" ref="opening" />
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue"
+import Opening from "./Opening.vue"
 import LogoArea from '../components/layout/LogoArea.vue'
 import Breadcrumbs from '../components/layout/Breadcrumbs.vue'
 import Navigation from '../components/layout/Navigation.vue'
@@ -123,6 +126,8 @@ const isDev = import.meta.env.DEV
 const isCinemaMode = typeof window !== 'undefined' && window.location.search.includes('cinema')
 
 const state = createMainLayoutState()
+const opening = ref<InstanceType<typeof Opening>>()
+state.finishOpening = () => opening.value?.finish()
 useAppInit(state)
 
 // Template refs below are bound via `ref="..."` in the template and consumed

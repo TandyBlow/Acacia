@@ -73,6 +73,9 @@ export function useMainLayoutEntrance(ctx: MainLayoutContentCtx): MainLayoutEntr
     state.contentAnimating.value = true
     const token = ++state.contentAnimToken.value
 
+    if (state.finishOpening) await state.finishOpening()
+    if (token !== state.contentAnimToken.value) return
+
     // Phase 0: Set up prep positions for ALL areas while initial-loading CSS
     // still hides them. Content at prep-right, nav+breadcrumbs at prep-left.
     state.contentPhase.value = 'slide-in-prep'

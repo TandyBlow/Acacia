@@ -36,6 +36,7 @@ export interface MainLayoutState {
   treeMaskRef: Ref<HTMLElement | null>
   isTooSmall: Ref<boolean>
   initialRender: Ref<boolean>
+  finishOpening?: () => Promise<void> | undefined
   entrancePhase: Ref<EntrancePhase>
   compactAnimPhase: Ref<CompactAnimPhase>
   contentPhase: Ref<string>
